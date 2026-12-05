@@ -49,6 +49,7 @@ pub fn get_builtin_handle(command: &str) -> Option<BuiltinCommand> {
         "exit" => Some(Box::new(exit_handle)),
         "list" => Some(Box::new(list_processes_handle)),
         "cd" => Some(Box::new(change_directory_handle)),
+        "export" => Some(Box::new(export_env_var_handle)),
         _ => None,
     }
 }
@@ -84,6 +85,31 @@ fn change_directory_handle(_shell: &Shell, args: Args) {
         return;
     }
     change_directory(&args.0[0]);
+}
+
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Required by a makeshift trait"
+)]
+fn export_env_var_handle(shell: &Shell, args: Args) {
+    let Some(var) = args.0.first() else {
+        println!("Supply an argument in the form VAR=value");
+        return;
+    };
+    let Some((name, value)) = var.split_once('=') else {
+        println!("No =");
+        return;
+    };
+
+    unsafe {
+        #[cfg(not(target_os = "windows"))]
+        if !shell.processess.is_empty() {
+            println!(
+                "Attempting to set an environment variable while a child process is running, chaos may ensue"
+            );
+        }
+        std::env::set_var(name, value);
+    }
 }
 
 pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) {
