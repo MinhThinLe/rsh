@@ -7,7 +7,7 @@ use crate::platforms::{change_directory, get_process_name};
 use crate::shell::{Shell, ShellEvent};
 use crate::tokenizer::{Args, Tokens};
 
-pub type BuiltinCommand = Box<dyn Fn(&Shell, Args)>;
+pub type BuiltinCommand = Box<dyn Fn(&Shell, &Args)>;
 
 pub struct ChildProcess {
     id: u32,
@@ -50,15 +50,16 @@ pub fn get_builtin_handle(command: &str) -> Option<BuiltinCommand> {
         "list" => Some(Box::new(list_processes_handle)),
         "cd" => Some(Box::new(change_directory_handle)),
         "export" => Some(Box::new(export_env_var_handle)),
+        "unset" => Some(Box::new(unset_env_var_handle)),
         _ => None,
     }
 }
 
-fn exit_handle(_shell: &Shell, _args: Args) {
+fn exit_handle(_shell: &Shell, _args: &Args) {
     exit(0)
 }
 
-fn list_processes_handle(shell: &Shell, _args: Args) {
+fn list_processes_handle(shell: &Shell, _args: &Args) {
     println!("processess");
     for process in &shell.processess {
         let process_name = get_process_name(*process);
@@ -66,11 +67,7 @@ fn list_processes_handle(shell: &Shell, _args: Args) {
     }
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Required by a makeshift trait"
-)]
-fn change_directory_handle(_shell: &Shell, args: Args) {
+fn change_directory_handle(_shell: &Shell, args: &Args) {
     if args.0.is_empty() {
         let Some(home_dir) = std::env::home_dir() else {
             println!("No home dir?");
@@ -87,11 +84,7 @@ fn change_directory_handle(_shell: &Shell, args: Args) {
     change_directory(&args.0[0]);
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Required by a makeshift trait"
-)]
-fn export_env_var_handle(shell: &Shell, args: Args) {
+fn export_env_var_handle(shell: &Shell, args: &Args) {
     let Some(var) = args.0.first() else {
         println!("Supply an argument in the form VAR=value");
         return;
@@ -101,14 +94,29 @@ fn export_env_var_handle(shell: &Shell, args: Args) {
         return;
     };
 
+    #[cfg(not(target_os = "windows"))]
+    if !shell.processess.is_empty() {
+        println!(
+            "Attempting to set an environment variable while a child process is running, chaos may ensue"
+        );
+    }
     unsafe {
-        #[cfg(not(target_os = "windows"))]
-        if !shell.processess.is_empty() {
-            println!(
-                "Attempting to set an environment variable while a child process is running, chaos may ensue"
-            );
-        }
         std::env::set_var(name, value);
+    }
+}
+
+fn unset_env_var_handle(shell: &Shell, args: &Args) {
+    #[cfg(not(target_os = "windows"))]
+    if !args.0.is_empty() && !shell.processess.is_empty() {
+        println!(
+            "Attempting to unset an environment variable while a child process is running, chaos may ensue"
+        );
+    }
+
+    for var_name in &args.0 {
+        unsafe {
+            std::env::remove_var(var_name);
+        }
     }
 }
 
