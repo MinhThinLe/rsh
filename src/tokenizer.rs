@@ -27,7 +27,7 @@ impl FromStr for Tokens {
                     continue;
                 }
 
-                tokens.push(buffer.clone());
+                tokens.push(expand(&buffer));
                 buffer.clear();
                 continue;
             }
@@ -39,8 +39,6 @@ impl FromStr for Tokens {
 
             if char == '"' && in_quotes {
                 in_quotes = false;
-                tokens.push(buffer.clone());
-                buffer.clear();
                 continue;
             }
 
@@ -79,9 +77,42 @@ impl Tokens {
     }
 }
 
+fn expand(str: &str) -> String {
+    let mut string_buffer = String::new();
+    let mut var_name_buffer = String::new();
+    let mut expand_mode = false;
+    for char in str.chars() {
+        if char == '$' {
+            expand_mode = true;
+            continue;
+        }
+        if !char.is_alphanumeric() && char != '_' && expand_mode {
+            string_buffer.push_str(&get_env_var(&var_name_buffer));
+            var_name_buffer.clear();
+            expand_mode = false;
+        }
+        if expand_mode {
+            var_name_buffer.push(char);
+        } else {
+            string_buffer.push(char);
+        }
+    }
+
+    if expand_mode {
+        string_buffer.push_str(&get_env_var(&var_name_buffer));
+        var_name_buffer.clear();
+    }
+
+    string_buffer
+}
+
+fn get_env_var(var_name: &str) -> String {
+    std::env::var(var_name).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod test {
-    use crate::tokenizer::Tokens;
+    use crate::tokenizer::{Tokens, expand};
 
     #[test]
     fn test_tokenizing() {
@@ -109,5 +140,21 @@ mod test {
             tokens.into_args().0,
             vec!["processes", "have", "a", "&", "suffix"]
         );
+    }
+
+    #[test]
+    fn test_variable_expansion() {
+        const INPUT_1: &str = "a $NON_EXISTENT_VAR normal string";
+        const INPUT_2: &str = "No variables";
+        const INPUT_3: &str = "my cargo is $CARGO";
+
+        let expanded = expand(INPUT_1);
+        assert_eq!(expanded, "a  normal string");
+
+        let expanded = expand(INPUT_2);
+        assert_eq!(expanded, INPUT_2, "No variables to expand");
+
+        let expanded = expand(INPUT_3);
+        assert_eq!(expanded, format!("my cargo is {}", env!("CARGO")));
     }
 }

@@ -7,6 +7,8 @@ use crate::platforms::{change_directory, get_process_name};
 use crate::shell::{Shell, ShellEvent};
 use crate::tokenizer::{Args, Tokens};
 
+pub type BuiltinCommand = Box<dyn Fn(&Shell, Args)>;
+
 pub struct ChildProcess {
     id: u32,
     stdin: Option<PipeWriter>,
@@ -42,7 +44,7 @@ impl ChildProcess {
     }
 }
 
-pub fn get_builtin_handle(command: &str) -> Option<Box<dyn Fn(&Shell, Args)>> {
+pub fn get_builtin_handle(command: &str) -> Option<BuiltinCommand> {
     match command {
         "exit" => Some(Box::new(exit_handle)),
         "list" => Some(Box::new(list_processes_handle)),
@@ -57,12 +59,16 @@ fn exit_handle(_shell: &Shell, _args: Args) {
 
 fn list_processes_handle(shell: &Shell, _args: Args) {
     println!("processess");
-    for process in shell.processess.iter() {
+    for process in &shell.processess {
         let process_name = get_process_name(*process);
         println!("\t{process}\t{process_name}");
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Required by a makeshift trait"
+)]
 fn change_directory_handle(_shell: &Shell, args: Args) {
     if args.0.is_empty() {
         let Some(home_dir) = std::env::home_dir() else {

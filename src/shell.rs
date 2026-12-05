@@ -48,7 +48,7 @@ impl Shell {
         }
     }
 
-    fn handle_ctrl_c(&mut self) {
+    fn handle_ctrl_c(&self) {
         if self.foreground_process.is_none() {
             println!();
             print_prompt();
@@ -56,7 +56,7 @@ impl Shell {
         }
         // Waits for the child process to terminate from Ctrl-C, extremely hacky
         std::thread::sleep(std::time::Duration::from_millis(2));
-        println!()
+        println!();
     }
 
     fn handle_new_child(&mut self, child: ChildProcess) {
