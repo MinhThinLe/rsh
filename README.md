@@ -8,3 +8,5 @@ It can:
 - Understand built-in command
     - exit
 - Support (only) double quotes
+- Set, unset environment variables
+- Read from environment variables
