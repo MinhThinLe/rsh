@@ -3,11 +3,7 @@ use std::process::{Command, Stdio, exit};
 use std::sync::mpsc::Sender;
 
 use crate::input::Input;
-#[cfg(target_os = "windows")]
-use crate::platforms::is_windows_cmd_builtin;
-use crate::platforms::{
-    LINE_ENDING, change_directory, configure_background_command, get_process_name,
-};
+use crate::platforms::{change_directory, get_process_name};
 use crate::shell::{Shell, ShellEvent};
 use crate::tokenizer::{Args, Tokens};
 
@@ -42,7 +38,7 @@ impl ChildProcess {
                 self.close_stdin();
                 Ok(())
             }
-            Input::Newline => stdin.write_all(LINE_ENDING),
+            Input::Newline => stdin.write_all(b"\n"),
             Input::Line(line) => stdin.write_all(line.as_bytes()),
         }
     }
@@ -128,7 +124,7 @@ fn unset_env_var_handle(shell: &Shell, args: &Args) {
     }
 }
 
-pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) -> bool {
+pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) {
     let is_background = command.is_background_process();
     let (mut command, stdin) = create_command(command);
 
@@ -136,7 +132,7 @@ pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) -> bool {
         Ok(child) => child,
         Err(err) => {
             eprintln!("{err}");
-            return false;
+            return;
         }
     };
 
@@ -155,14 +151,12 @@ pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) -> bool {
             .send(ShellEvent::ChildExited(process.id()))
             .expect("Unable to send an event");
     });
-
-    true
 }
 
 fn create_command(tokens: Tokens) -> (Command, Option<PipeWriter>) {
     let is_background = tokens.is_background_process();
     let (reader, writer) = std::io::pipe().expect("Failed to create a new pipe");
-    let mut command = build_base_command(tokens.command());
+    let mut command = Command::new(tokens.command());
 
     command.stdin(if is_background {
         Stdio::null()
@@ -173,22 +167,7 @@ fn create_command(tokens: Tokens) -> (Command, Option<PipeWriter>) {
     command.stderr(get_io_source(is_background));
     command.args(tokens.into_args().0);
 
-    if is_background {
-        configure_background_command(&mut command);
-    }
-
     (command, if is_background { None } else { Some(writer) })
-}
-
-fn build_base_command(program: &str) -> Command {
-    #[cfg(target_os = "windows")]
-    if is_windows_cmd_builtin(program) {
-        let mut cmd = Command::new("cmd");
-        cmd.args(["/C", program]);
-        return cmd;
-    }
-
-    Command::new(program)
 }
 
 fn get_io_source(is_background: bool) -> Stdio {

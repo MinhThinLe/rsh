@@ -116,9 +116,7 @@ impl Shell {
             return;
         }
 
-        if !spawn_child(tokens, self.sender.clone()) {
-            print_prompt();
-        }
+        spawn_child(tokens, self.sender.clone());
     }
 }
 
