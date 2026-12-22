@@ -55,6 +55,9 @@ impl Shell {
             return;
         }
         // Waits for the child process to terminate from Ctrl-C, extremely hacky
+        #[cfg(target_os = "windows")]
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        #[cfg(not(target_os = "windows"))]
         std::thread::sleep(std::time::Duration::from_millis(2));
         println!();
     }
@@ -80,9 +83,9 @@ impl Shell {
 
     fn process_input(&mut self, input: Input) {
         if let Some(ref mut child) = self.foreground_process {
-            child
-                .handle_input(input)
-                .expect("Failed while trying to give a child input");
+            if let Err(err) = child.handle_input(input) {
+                eprintln!("{err}");
+            }
             return;
         }
         let command = match input {
@@ -102,6 +105,7 @@ impl Shell {
             Err(TokenizingError::EmptyInput) => return, // Should not be possible
             Err(TokenizingError::UnmatchedQuote) => {
                 println!("Unmatched \"");
+                print_prompt();
                 return;
             }
         };

@@ -94,6 +94,8 @@ fn export_env_var_handle(shell: &Shell, args: &Args) {
         return;
     };
 
+    #[cfg(target_os = "windows")]
+    let _ = shell;
     #[cfg(not(target_os = "windows"))]
     if !shell.processess.is_empty() {
         println!(
@@ -106,6 +108,8 @@ fn export_env_var_handle(shell: &Shell, args: &Args) {
 }
 
 fn unset_env_var_handle(shell: &Shell, args: &Args) {
+    #[cfg(target_os = "windows")]
+    let _ = shell;
     #[cfg(not(target_os = "windows"))]
     if !args.0.is_empty() && !shell.processess.is_empty() {
         println!(
