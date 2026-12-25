@@ -124,15 +124,22 @@ fn unset_env_var_handle(shell: &Shell, args: &Args) {
     }
 }
 
-pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) {
+pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) -> Result<(), ()> {
     let is_background = command.is_background_process();
     let (mut command, stdin) = create_command(command);
 
     let mut process = match command.spawn() {
         Ok(child) => child,
+        Err(not_found) if not_found.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!(
+                "command not found: {}",
+                command.get_program().to_string_lossy()
+            );
+            return Err(());
+        }
         Err(err) => {
             eprintln!("{err}");
-            return;
+            return Err(());
         }
     };
 
@@ -151,6 +158,8 @@ pub fn spawn_child(command: Tokens, sender: Sender<ShellEvent>) {
             .send(ShellEvent::ChildExited(process.id()))
             .expect("Unable to send an event");
     });
+
+    Ok(())
 }
 
 fn create_command(tokens: Tokens) -> (Command, Option<PipeWriter>) {
