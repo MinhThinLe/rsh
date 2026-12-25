@@ -11,5 +11,5 @@ It can:
     - `cd`
     - `help`
 - Support (only) double quotes
-- Set, unset environment variables witht the `export` and `unset` commands
+- Set, unset environment variables with the `export` and `unset` commands
 - Read from environment variables
