@@ -60,7 +60,7 @@ fn exit_handle(_shell: &Shell, _args: &Args) {
 }
 
 fn list_processes_handle(shell: &Shell, _args: &Args) {
-    println!("processess");
+    println!("Processes:");
     for process in &shell.processess {
         let process_name = get_process_name(*process);
         println!("\t{process}\t{process_name}");
