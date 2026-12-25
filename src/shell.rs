@@ -77,8 +77,10 @@ impl Shell {
             && child.id() == child_id
         {
             self.foreground_process = None;
+        } else {
+            println!("\rBackground process {child_id} terminated");
+            print_prompt();
         }
-        print_prompt();
     }
 
     fn process_input(&mut self, input: Input) {
@@ -118,7 +120,7 @@ impl Shell {
 
         if spawn_child(tokens, self.sender.clone()).is_err() {
             print_prompt();
-        };
+        }
     }
 }
 
